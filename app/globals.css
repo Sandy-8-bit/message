@@ -1,26 +1,100 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #182f36;
+  --color-muted: #586d76;
+  --color-line: #dce4e7;
+  --color-brand: #05765e;
+  --color-night: #102e31;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    @apply bg-[#f5f7f9] text-ink text-sm antialiased;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+  h1 {
+    @apply text-2xl font-bold tracking-tight;
+  }
+  h2 {
+    @apply font-semibold text-base tracking-tight;
+  }
+  button,
+  a,
+  input,
+  select {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500;
+  }
+  button,
+  a {
+    @apply transition-colors;
+  }
+  button {
+    @apply cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  input:not([type="checkbox"], [type="file"]),
+  select {
+    @apply h-10 rounded-lg border border-[#ccd7db] bg-white px-3 text-sm max-w-full min-w-0;
+  }
+  input[type="checkbox"] {
+    @apply size-4 accent-brand align-middle shrink-0;
+  }
+  table {
+    @apply text-left w-full whitespace-nowrap text-[13px];
+  }
+  th {
+    @apply bg-slate-50 font-medium text-muted;
+  }
+  th,
+  td {
+    @apply py-3 px-4 border-b border-line;
+  }
+  tr:last-child td {
+    @apply border-0;
+  }
+  tbody tr {
+    @apply hover:bg-teal-50/50;
+  }
+  dialog {
+    @apply m-auto rounded-2xl w-[min(94vw,640px)] max-h-[90dvh] text-ink p-6 shadow-xl backdrop:bg-slate-950/40;
   }
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .panel {
+    @apply bg-white rounded-xl border border-line shadow-[0_1px_2px_#143d4510] min-w-0;
+  }
+  .bar {
+    @apply flex gap-3 items-center flex-wrap;
+  }
+  .spread {
+    @apply flex items-center justify-between flex-wrap gap-3;
+  }
+  .btn,
+  .primary,
+  .link {
+    @apply inline-flex gap-2 items-center justify-center rounded-lg font-semibold text-[13px] whitespace-nowrap;
+  }
+  .btn,
+  .primary {
+    @apply py-2.5 px-4 min-h-10;
+  }
+  .btn {
+    @apply border border-[#ced9dc] bg-white hover:bg-slate-50 shadow-xs;
+  }
+  .primary {
+    @apply text-white bg-brand enabled:hover:bg-[#005944];
+  }
+  .link {
+    @apply text-brand enabled:hover:underline;
+  }
+  .note {
+    @apply text-muted text-[13px] leading-relaxed;
+  }
+  .alert {
+    @apply text-red-800 border-red-200 border rounded-lg bg-red-50 px-4 py-3 break-words;
+  }
+  .field {
+    @apply flex flex-col gap-1.5 font-medium text-[13px];
+  }
+  .pill {
+    @apply rounded-md bg-teal-50 text-teal-800 px-2 py-1 text-xs font-medium;
+  }
 }
