@@ -152,7 +152,7 @@ function Defaults({ config }: { config: Config }) {
   const [no1, setNo1] = useState(config.gpay_no1 || "");
   const [no2, setNo2] = useState(config.gpay_no2 || "");
   const upload = useAction(async (file: File) => setImage(await request<string>("media", file)));
-  const saveDefaults = useAction(() => request("config", { defaults: true, default_image: image, gpay_no1: no1, gpay_no2: no2 }, "PATCH"), ["config"]);
+  const saveDefaults = useAction(() => request("config", { defaults: true, default_image: image, gpay_no1: no1, gpay_no2: no2 }, "PATCH"), ["config", "templates"]);
   return <section className="panel rounded-2xl p-5 sm:p-6 space-y-5">
     <div className="flex items-start gap-4"><span className="size-11 grid place-items-center rounded-xl bg-teal-50 text-brand shrink-0"><Icon name="master" size={21} /></span><div><h2 className="text-lg">Message defaults</h2><p className="note mt-1">Keep frequently used details ready for your templates.</p></div></div>
     <div className="grid lg:grid-cols-2 gap-4">
@@ -170,7 +170,7 @@ function Defaults({ config }: { config: Config }) {
           <label className="field">GPay No 1<input type="tel" value={no1} onChange={(e) => setNo1(e.target.value)} placeholder="10-digit mobile number" /></label>
           <label className="field">GPay No 2<input type="tel" value={no2} onChange={(e) => setNo2(e.target.value)} placeholder="10-digit mobile number" /></label>
         </div>
-        <p className="note">After changing a number, reselect it in the template and save.</p>
+        <p className="note">Changes to these numbers automatically update templates that use them.</p>
       </div>
     </div>
     <Feedback error={upload.error || saveDefaults.error} success={saveDefaults.isSuccess ? "Defaults saved" : ""} />

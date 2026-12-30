@@ -93,7 +93,7 @@ function Composer({
             className="w-64 max-w-full" label="WhatsApp template" hideLabel
             value={current?.id || ""}
             onChange={setTemplate}
-            options={[{value: "", label: ready.length ? "Choose an approved template" : "No active templates"}, ...templates.map((t) => ({value: t.id, label: `${t.label || t.name} · ${t.language}${available(t, config) ? " — " + available(t, config) : ""}`, disabled: !!available(t, config)}))]}
+            options={[{value: "", label: ready.length ? "Choose an approved template" : "No active templates"}, ...templates.filter((t) => t.active).map((t) => ({value: t.id, label: `${t.label || t.name} · ${t.language}${available(t, config) ? " — " + available(t, config) : ""}`, disabled: !!available(t, config)}))]}
           />
           <button className="btn" disabled={!current} onClick={() => setShowPreview(true)}><Icon name="bubble" size={16} />Message preview</button>
           <input
@@ -204,7 +204,7 @@ function Recipients({
   const [area, setArea] = useState("");
   const [sort, order] = useState("row");
   const [page, jump] = useState(1);
-  const [size, resize] = useState(50);
+  const [size, resize] = useState(5000);
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
   const [confirm, ask] = useState(false);
@@ -383,7 +383,7 @@ function Recipients({
                   }}
                   options={[{value: "", label: "All rows"}, ...["valid", "invalid", "duplicates", "selected", "unselected"].map((k) => ({ value: k, label: k }))]}
                 />
-                {fields.includes("area") && <SourceDropdown label="Area" value={area} onChange={(value) => { setArea(value); reset(); }} options={[{ value: "", label: "All areas" }, ...areas.map(([value, label]) => ({ value, label }))]} />}
+                {fields.includes("area") && <SourceDropdown label="Area" hideLabel value={area} onChange={(value) => { setArea(value); reset(); }} options={[{ value: "", label: "All areas" }, ...areas.map(([value, label]) => ({ value, label }))]} />}
                 <SourceDropdown
                   label="Sort" hideLabel
                   value={sort}
@@ -489,7 +489,7 @@ function Recipients({
             {/* <span className="note">Page checkbox selects this page only</span> */}
             <div className="bar">
               <span className="note">Rows per page</span>
-              <SourceDropdown label="Page size" hideLabel opensUp value={String(size)} onChange={(value) => { resize(+value); reset(); }} options={[{value: "50", label: "50"}, {value: "100", label: "100"}]} />
+              <SourceDropdown label="Page size" hideLabel opensUp value={String(size)} onChange={(value) => { resize(+value); reset(); }} options={[50, 100, 500, 1000, 5000].map((value) => ({ value: String(value), label: value.toLocaleString() }))} />
               <Pages page={current} total={filtered.length} set={jump} size={size} />
             </div>
           </div>
