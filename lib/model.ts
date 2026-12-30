@@ -3,7 +3,8 @@ export const columns = {
   phone: "Mobile Number",
   amount: "Amount",
   due_date: "Due Date",
-  customer_id: "Customer ID",
+  customer_id: "STB No / User ID",
+  area: "Area",
   media_url: "Media URL",
   button_value: "Button Value",
   opt_in: "Opt In",
@@ -87,9 +88,10 @@ export function date(value: string) {
   return iso;
 }
 export function amount(value: string) {
-  check(/^\d{1,13}(\.\d{1,2})?$/.test(value), "Invalid amount");
-  const [whole, fraction = ""] = value.split(".");
-  return whole.replace(/^0+(?=\d)/, "") + "." + fraction.padEnd(2, "0");
+  check(/^-?\d{1,13}(\.\d{1,2})?$/.test(value), "Invalid amount");
+  const negative = value.startsWith("-");
+  const [whole, fraction = ""] = (negative ? value.slice(1) : value).split(".");
+  return (negative ? "-" : "") + whole.replace(/^0+(?=\d)/, "") + "." + fraction.padEnd(2, "0");
 }
 export function normalize(row: Row) {
   check(
@@ -117,7 +119,9 @@ export function normalize(row: Row) {
     !r.opt_in || r.opt_in === "YES",
     r.opt_in === "NO" ? "Opted out" : "Expected YES or NO",
   );
-  if (r.amount) r.amount = amount(r.amount);
+  if (r.amount) {
+    try { r.amount = amount(r.amount); } catch { /* Keep text for templates that do not require a numeric amount. */ }
+  }
   if (r.due_date) r.due_date = date(r.due_date);
   return { ...r, phone: r.phone, name: r.name };
 }
@@ -295,8 +299,10 @@ function param(m: Mapping, r: Partial<Row>, type: string, hosts: string[]) {
   if (type === "quick_reply")
     check(new TextEncoder().encode(value).length <= 128, "Reply too long");
   if (m.format === "inr") {
-    const [whole, fraction] = value.split(".");
-    value = "₹" + Number(whole).toLocaleString("en-IN") + "." + fraction;
+    const normalized = amount(value);
+    const negative = normalized.startsWith("-");
+    const [whole, fraction] = (negative ? normalized.slice(1) : normalized).split(".");
+    value = (negative ? "-" : "") + "₹" + Number(whole).toLocaleString("en-IN") + "." + fraction;
   }
   if (m.format === "indian") value = value.split("-").reverse().join("-");
   return value;

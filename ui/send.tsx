@@ -133,6 +133,11 @@ function Composer({
       <Recipients
         key={version}
         rows={rows}
+        rawRows={data?.rows || []}
+        editRow={(row, field, value) => setData((previous) => previous && ({
+          ...previous,
+          rows: previous.rows.map((item) => item.row === row ? { ...item, [field]: value } : item),
+        }))}
         fields={data?.fields || []}
         template={current}
         config={config}
@@ -174,13 +179,21 @@ function PreviewImage({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
   return failed ? <p className="note mb-3">Image preview unavailable.</p> : <Image src={src} alt="Message header" width={600} height={400} unoptimized className="mb-3 max-h-64 w-full rounded-lg object-contain" onError={() => setFailed(true)} />;
 }
+function MobileInput({ row, value, save }: { row: number; value: string; save: (value: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  return <input type="tel" aria-label={`Mobile for row ${row}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== value) save(draft); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+}
 function Recipients({
   rows,
+  rawRows,
+  editRow,
   fields,
   template,
   config,
 }: {
   rows: Row[];
+  rawRows: Row[];
+  editRow: (row: number, field: "name" | "amount" | "phone", value: string) => void;
   fields: Field[];
   template?: Template;
   config: Config;
@@ -188,6 +201,7 @@ function Recipients({
   const [excluded, setExcluded] = useState(new Set<number>());
   const [term, search] = useState("");
   const [filter, setFilter] = useState("");
+  const [area, setArea] = useState("");
   const [sort, order] = useState("row");
   const [page, jump] = useState(1);
   const [size, resize] = useState(50);
@@ -210,14 +224,19 @@ function Recipients({
   }, [rows]);
   const eligible = useMemo(() => rows.filter((r) => !r.issue), [rows]);
   const chosen = useMemo(
-    () => eligible.filter((r) => !excluded.has(r.row)),
-    [eligible, excluded],
+    () => eligible.filter((r) => !excluded.has(r.row) && (!area || r.area?.trim().toLocaleLowerCase() === area)),
+    [eligible, excluded, area],
   );
-  const blocked = rows.length - eligible.length;
+  const areas = useMemo(() => {
+    const values = new Map<string, string>();
+    for (const row of rows) if (row.area?.trim()) values.set(row.area.trim().toLocaleLowerCase(), row.area.trim());
+    return [...values].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [rows]);
   const duplicates = rows.filter((r) => r.issue === "Duplicate").length;
   const active = chosen[0];
   const filtered = useMemo(() => {
     const list = rows.filter((r) => {
+      if (area && r.area?.trim().toLocaleLowerCase() !== area) return false;
       if (
         ![r.name, r.phone, r.customer_id]
           .join(" ")
@@ -228,6 +247,7 @@ function Recipients({
       if (
         (filter === "valid" && r.issue) ||
         (filter === "invalid" && !r.issue) ||
+        (filter === "duplicates" && r.issue !== "Duplicate") ||
         (filter === "selected" && (r.issue || excluded.has(r.row))) ||
         (filter === "unselected" && !r.issue && !excluded.has(r.row))
       )
@@ -250,12 +270,13 @@ function Recipients({
               numeric: true,
             })),
     );
-  }, [term, rows, filter, sort, excluded, min, max]);
+  }, [term, rows, filter, sort, excluded, min, max, area]);
   const current = Math.min(
     page,
     Math.max(1, Math.ceil(filtered.length / size)),
   );
   const visible = filtered.slice((current - 1) * size, current * size);
+  const rawByRow = useMemo(() => new Map(rawRows.map((row) => [row.row, row])), [rawRows]);
   function select(list: Row[], yes: boolean) {
     const next = new Set(excluded);
     list.forEach((r) => {
@@ -286,6 +307,7 @@ function Recipients({
     if (progress.startsWith("Confirming")) {
       await request("campaigns/" + id + "/confirm", { confirmed: true, total });
       confirmed.current = true;
+      ask(false);
       router.replace("/history/" + id);
       return;
     }
@@ -308,6 +330,7 @@ function Recipients({
     stage("Confirming…");
     await request(path + "/confirm", { confirmed: true, total });
     confirmed.current = true;
+    ask(false);
     router.replace("/history/" + id);
   });
   const reset = () => jump(1);
@@ -325,9 +348,7 @@ function Recipients({
               <h2 className="bar"><Icon name="people" />Recipients</h2>
               {!!rows.length && <div className="bar text-[13px] tabular-nums">
                 <b>{rows.length} total</b>
-                <span className="text-brand">{eligible.length} valid</span>
-                <span className="text-red-700">{blocked - duplicates} invalid</span>
-                <span className="text-amber-800">{duplicates} duplicates</span>
+                <button type="button" className="text-amber-800 underline" aria-pressed={filter === "duplicates"} onClick={() => { setFilter(filter === "duplicates" ? "" : "duplicates"); search(""); setMin(""); setMax(""); jump(1); }}>{duplicates} duplicates</button>
               </div>}
             </div>
             <div className="bar">
@@ -360,8 +381,9 @@ function Recipients({
                     setFilter(value);
                     reset();
                   }}
-                  options={[{value: "", label: "All rows"}, ...["valid", "invalid", "selected", "unselected"].map((k) => ({ value: k, label: k }))]}
+                  options={[{value: "", label: "All rows"}, ...["valid", "invalid", "duplicates", "selected", "unselected"].map((k) => ({ value: k, label: k }))]}
                 />
+                {fields.includes("area") && <SourceDropdown label="Area" value={area} onChange={(value) => { setArea(value); reset(); }} options={[{ value: "", label: "All areas" }, ...areas.map(([value, label]) => ({ value, label }))]} />}
                 <SourceDropdown
                   label="Sort" hideLabel
                   value={sort}
@@ -381,7 +403,6 @@ function Recipients({
                         type="number"
                         placeholder={i ? "Max ₹" : "Min ₹"}
                         value={value}
-                        min="0"
                         onChange={(e) => {
                           (i ? setMax : setMin)(e.target.value);
                           reset();
@@ -419,8 +440,8 @@ function Recipients({
                   "Mobile",
                   "Amount",
                   "Due date",
-                  ...(fields.includes("customer_id") ? ["Customer ID"] : []),
-                  "Validation",
+                  ...(fields.includes("area") ? ["Area"] : []),
+                  ...(fields.includes("customer_id") ? ["STB No / User ID"] : []),
                 ].map((h) => (
                   <th key={h}>{h}</th>
                 ))}
@@ -439,14 +460,12 @@ function Recipients({
                     />
                   </td>
                   <td>{r.row}</td>
-                  <td>{r.name}</td>
-                  <td>{r.phone}</td>
-                  <td>{r.amount}</td>
+                  <td><input aria-label={`Name for row ${r.row}`} value={rawByRow.get(r.row)?.name || ""} onChange={(e) => editRow(r.row, "name", e.target.value)} /></td>
+                  <td><MobileInput key={`${r.row}:${rawByRow.get(r.row)?.phone || ""}`} row={r.row} value={rawByRow.get(r.row)?.phone || ""} save={(value) => editRow(r.row, "phone", value)} /></td>
+                  <td><input aria-label={`Amount for row ${r.row}`} value={rawByRow.get(r.row)?.amount || ""} onChange={(e) => editRow(r.row, "amount", e.target.value)} /></td>
                   <td>{r.due_date}</td>
+                  {fields.includes("area") && <td>{r.area}</td>}
                   {fields.includes("customer_id") && <td>{r.customer_id}</td>}
-                  <td className={r.issue ? "text-red-800" : "text-brand"}>
-                    {r.issue || "Valid"}
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -486,6 +505,7 @@ function Recipients({
           <p className="text-base leading-relaxed">
             Send <strong>{template.label || template.name}</strong> to <strong>{chosen.length.toLocaleString()} {chosen.length === 1 ? "person" : "people"}</strong>?
           </p>
+          {area && <p className="note">Area: {areas.find(([value]) => value === area)?.[1]}</p>}
           <form
             className="space-y-4"
             onSubmit={(e) => {

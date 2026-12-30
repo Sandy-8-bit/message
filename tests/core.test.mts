@@ -109,9 +109,22 @@ test("Validation, consent, fixed-point money and dates", () => {
   assert.throws(() => normalize(synthetic));
   assert.throws(() => normalize({ ...synthetic, phone: mobile }));
   assert.equal(amount("0001.2"), "1.20");
-  for (const v of ["1.222", "-1", "1e3", ",5"]) assert.throws(() => amount(v));
+  assert.equal(amount("-20"), "-20.00");
+  for (const v of ["1.222", "1e3", ",5"]) assert.throws(() => amount(v));
   assert.equal(date("29-02-2024"), "2024-02-29");
   assert.throws(() => date("2023-02-29"));
+});
+test("service messages accept negative or nonnumeric amounts and validate currency formatting", () => {
+  const service = { ...t, components: [{ type: "BODY", text: "Hello {{1}}" }], variables: 1, mappings: { "body.1": { source: "name" as const } } };
+  const currency = { ...service, mappings: { "body.1": { source: "amount" as const, format: "inr" as const } } };
+  const plain = { ...service, mappings: { "body.1": { source: "amount" as const } } };
+  for (const value of ["-20", "not available"]) {
+    const row = { row: 2, name: "Example", phone: mobile, amount: value };
+    assert.equal(review([row], service, [], new Set())[0].issue, undefined);
+    assert.equal(review([row], plain, [], new Set())[0].issue, undefined);
+  }
+  assert.equal(resolve(currency, normalize({ row: 2, name: "Example", phone: mobile, amount: "-20" }), []).params["body.1"], "-₹20.00");
+  assert.equal(review([{ row: 2, name: "Example", phone: mobile, amount: "not available" }], currency, [], new Set())[0].issue, "Invalid amount");
 });
 test("Real ExcelJS workbook round-trip, 5000 rows, formulas, duplicates, blocked numbers and overflow", async () => {
   const book = new ExcelJS.Workbook();
@@ -316,4 +329,40 @@ test("unpaid-list columns map to recipient fields", () => {
   assert.equal(row.due_date, "2024-01-09");
   assert.equal(row.issue, undefined);
   assert.throws(() => date("Feb 30, 2024"));
+});
+
+test("STB No / User ID is available from a standard workbook", () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Recipients");
+  sheet.addRow(["Name", "Mobile Number", "STB No / User ID"]);
+  sheet.addRow(["Example", "+919000000000", "0012"]);
+  const parsed = parseSheet(sheet, book);
+  const row = review(parsed.rows, undefined, [], new Set())[0];
+  assert.equal(row.customer_id, "0012");
+  assert.equal(row.issue, undefined);
+});
+
+test("customer lists preserve areas and ignore other export columns", () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Customers");
+  sheet.addRow(["Customer Name", "Mobile Number", "Area", "Account Status"]);
+  sheet.addRow(["Example", "+919000000000", "North", "Active"]);
+  const parsed = parseSheet(sheet, book);
+  assert.ok(parsed.fields.includes("area"));
+  const row = review(parsed.rows, undefined, [], new Set())[0];
+  assert.equal(row.area, "North");
+  assert.equal(row.issue, undefined);
+});
+
+test("customer list export recognizes User Name and Area", () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Customers");
+  sheet.addRow(["User Name", "STB No / User ID", "CAN / CAF ID", "MSO / ISP", "PP User ID", "CIN", "Mobile Number", "Address", "Area", "Balance Amount", "Discount Amount", "Created Date/Time", "Status"]);
+  sheet.addRow(["Example", "0012", "", "", "", "", "+919000000000", "", "North", -20, 0, "", "Active"]);
+  const parsed = parseSheet(sheet, book);
+  const row = review(parsed.rows, undefined, [], new Set())[0];
+  assert.equal(row.name, "Example");
+  assert.equal(row.area, "North");
+  assert.equal(row.amount, "-20.00");
+  assert.equal(row.issue, undefined);
 });

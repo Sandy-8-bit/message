@@ -86,7 +86,7 @@ export function useCatalog() {
   });
   return {
     config: info.data,
-    templates: list.data,
+    templates: list.data?.filter((template) => template.sender === info.data?.sender),
     error: info.error || list.error,
   };
 }

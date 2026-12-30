@@ -121,17 +121,17 @@ export function parseSheet(sheet: Worksheet, book: Workbook) {
     if (!started) {
       const headings = new Set<string>();
       line.eachCell((cell) => headings.add(read(cell).toLowerCase()));
-      unpaid = ["customer name", "mobile number", "balance amount", "expiry date"].every((h) => headings.has(h));
+      unpaid = (headings.has("customer name") || headings.has("user name")) && headings.has("mobile number") && (headings.has("area") || ["balance amount", "expiry date"].every((h) => headings.has(h)));
       line.eachCell((cell, i) => {
         const h = read(cell).toLowerCase();
         if (!h) return;
-        if (unpaid && ["can / caf id", "cin", "service type", "mso / isp", "mso id", "pp user id", "area", "plans", "plan amount"].includes(h)) return;
-        const aliases: Record<string, Field> = unpaid ? { "customer name": "name", "stb no / user id": "customer_id", "balance amount": "amount", "expiry date": "due_date" } : {};
+        const aliases: Record<string, Field> = { "customer id": "customer_id", "customer name": "name", "user name": "name", ...(unpaid ? { "balance amount": "amount", "expiry date": "due_date" } as const : {}) };
         const key = aliases[h] || (["phone", "phone number", "mobile"].includes(h)
           ? "phone"
           : (Object.keys(columns) as Field[]).find(
               (k) => columns[k].toLowerCase() === h,
             ));
+        if (!key && unpaid) return;
         check(key, "Unexpected header " + h);
         check(
           !Array.from(headers.values()).includes(key),
