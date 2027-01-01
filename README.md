@@ -10,6 +10,8 @@ A single-admin Next.js application for sending approved WhatsApp templates throu
 4. Set `FAST2SMS_API_KEY` in secure server settings. The example API version is the current documented advanced-send default. Confirm it, available components and the account's rate and wallet limits with Fast2SMS. Set `FAST2SMS_API_VERSION` accordingly. Generate two different 32-byte random hex values using a password manager for `INTERNAL_WORKER_SECRET` and `FAST2SMS_WEBHOOK_SECRET`. Keep both separate from the API key.
 5. Run `npm run dev` at the configured origin. Sign in and open Settings. Verify the sender and WABA in Fast2SMS. Sync; when exactly one sender is connected, it is selected automatically. Review the exact template language, IDs and components, map each slot and activate. Missing or changed definitions require verification. Unsupported formats and named variables are blocked. Review failed sync errors and fix the provider connection. No integration fixtures run in the application.
 
+For local development, `npm run dev` also checks the worker every minute when `APP_URL` is an HTTP localhost address and `INTERNAL_WORKER_SECRET` is configured. Keep the development server running until the queue is finished; the browser can be closed. Restart the server after changing these settings. Production continuation uses Supabase Cron as described below.
+
 ## Deploy
 
 1. Import this npm project into Vercel with the Next.js preset. Use the production HTTPS origin for `APP_URL` and production Auth settings, set all production variables before building, and deploy. The catch-all route uses the default Node runtime with a 60-second budget. Confirm the function and plan support it. Worker and sync POSTs must reach production through Vercel deployment protection.
